@@ -1197,6 +1197,11 @@ const Render3D = (function () {
     const towerG = new THREE.Group();
     const towerBase = new THREE.Vector3(-6.4, 0, -4.5);
     towerG.position.copy(towerBase);
+    // The cliff camera pitches down steeply, so a world-vertical tower
+    // projects ~7 degrees off vertical on screen (perspective
+    // convergence on a tall, off-axis subject). Counter-rotate the
+    // group so the tower reads perfectly vertical in the frame.
+    towerG.rotation.z = -0.119;
     const towerMat = new THREE.MeshStandardMaterial({ map: TEX.tower, roughness: 0.8 });
     const tower = cyl(0.42, 0.62, 3.4, towerMat, 0, 1.7, 0, 18);
     towerG.add(tower);
@@ -1216,7 +1221,9 @@ const Render3D = (function () {
     });
     const towerBeam = new THREE.Mesh(new THREE.ConeGeometry(1.0, 10, 20, 1, true), towerBeamMat);
     towerBeam.rotation.z = Math.PI / 2 - 0.06;
-    towerBeam.position.set(towerBase.x + 5.0, 3.78, towerBase.z);
+    // The beam root follows the straightened lamp room: the counter-
+    // rotation above moves the lamp ~0.45 right and ~0.03 down.
+    towerBeam.position.set(towerBase.x + 5.45, 3.75, towerBase.z);
     scene.add(towerBeam);
     dyn.towerBeam = towerBeam;
 
