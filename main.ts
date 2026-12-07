@@ -1,28 +1,33 @@
-// Entry for make.fun's "Make the best point and click game" bounty
-// (best-point-and-click-game-20261206-2000). The game is THE LAST LIGHT, a
-// lighthouse keeper mystery in this directory's game/ folder: plain static
-// files a desktop browser loads offline (game/index.html and its own scripts,
-// no network requests, no image files — every scene is a real-time 3D render
-// (Three.js/WebGL, vendored) with the game's own hotspot, dialogue and
-// inventory layers drawn over it).
+// THE LAST LIGHT — hand-in program (Node 22, standard library only).
 //
-// This program hands the game in: it copies game/ and screenshots/ from beside
-// this file to /output and writes /output/dossier.json, the summary the judge
-// reads, with buildDossier from the vendored make.fun library
-// (vendor/makefun-game.ts, the kit's copy, unchanged). It runs twice and both
-// runs write the same bytes.
+// The game is this directory's game/ folder: plain static files a desktop
+// browser loads offline (game/index.html and its ES modules, no library, no
+// network). This program copies game/ and screenshots/ to /output and writes
+// /output/dossier.json — the summary the judge reads — with the vendored
+// make.fun library, under the scorer's own caps. Run it twice and the bytes
+// agree: the dossier is built from the tree alone.
 //
-// Play it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Locally:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Play it:  node serve.ts, then open http://localhost:8080
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-game.ts';
+import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// The scorer's caps, as the kit states them: the dossier's text budget, at
+// most 4 screenshots of 256 KiB, at most 993 entries and 48 MiB under game/,
+// and no game path over 1000 bytes.
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -31,17 +36,14 @@ if (existsSync(join(here, 'screenshots'))) {
   cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 }
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the
-// bytes; the others refuse an entry the scorer would refuse (more than 4
-// screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of
-// game files, in all, or a path under game/ over 1000 bytes).
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
-    text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
-    game_max_files: 993,
-    game_max_bytes: 50331648,
-    game_path_max_bytes: 1000,
-  }),
-);
+try {
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+} catch (err) {
+  if (err instanceof DossierError) {
+    console.error(`main.ts: no dossier.json written: ${err.message}`);
+    process.exitCode = 1;
+  } else {
+    throw err;
+  }
+}

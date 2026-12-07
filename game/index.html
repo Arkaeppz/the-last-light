@@ -1,26 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>THE LAST LIGHT — a lighthouse keeper mystery</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
+<title>The Last Light — a lighthouse keeper mystery</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="stage">
-  <canvas id="game" width="1280" height="720"></canvas>
-  <p id="hint">Click a glowing ring to walk there and use it. Tab cycles hotspots, Enter uses one, number keys 1–6 pick one. Click an object in your pocket, then click where to use it.</p>
+  <canvas id="game" width="1280" height="720" aria-label="The Last Light — point and click game"></canvas>
+  <p id="hint">Click to walk &middot; hover to look &middot; use the wireless often &mdash; Aldous remembers what you did.</p>
 </main>
-<script src="vendor/three.min.js"></script>
-<script src="src/paint.js"></script>
-<script src="src/scenes.js"></script>
-<script src="src/render3d.js"></script>
-<script src="src/dialogue.js"></script>
-<script src="src/inventory.js"></script>
-<script src="src/puzzles.js"></script>
-<script src="src/audio.js"></script>
-<script src="src/shots.js"></script>
-<script src="src/main.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

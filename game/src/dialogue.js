@@ -1,102 +1,47 @@
-// dialogue.js — the dialogue box at the bottom of the frame.
-// A queue of speaker lines; the player advances with a click, Enter or Space.
-// The box sits above the inventory strip so the judge's cover frame shows
-// the line, the character and the inventory all at once.
+// dialogue.js — every spoken line in the game. Aldous, the missing keeper, is
+// present from the first minute as a voice on the wireless, and what he says
+// depends on what the player has already done: the radio is the game's memory.
 
-const Dialogue = {
-  active: false,
-  speaker: '',
-  lines: [],
-  index: 0,
-  // A single line, spoken by one speaker.
-  say: function (speaker, line) {
-    this.show(speaker, [line]);
-  },
-  show: function (speaker, lines) {
-    this.active = true;
-    this.speaker = speaker;
-    this.lines = lines.slice();
-    this.index = 0;
-  },
-  current: function () {
-    if (!this.active || this.lines.length === 0) return null;
-    return { speaker: this.speaker, line: this.lines[this.index] };
-  },
-  // Advance: returns true while more lines remain, false when the box closes.
-  next: function () {
-    if (!this.active) return false;
-    this.index++;
-    if (this.index >= this.lines.length) {
-      this.active = false;
-      this.lines = [];
-      this.index = 0;
-      return false;
-    }
-    return true;
-  },
-  close: function () {
-    this.active = false;
-    this.lines = [];
-    this.index = 0;
-  },
-  // Draw the box: a painted panel, the speaker's name, the line, a "more" cue.
-  draw: function (ctx, frame) {
-    if (!this.active) return;
-    const cur = this.current();
-    if (!cur) return;
-    const x = 90, y = 556, w = 1100, h = 96;
-    ctx.save();
-    ctx.fillStyle = 'rgba(16,12,10,0.88)';
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
-    ctx.strokeStyle = '#d8a24a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.stroke();
-    ctx.fillStyle = '#d8a24a';
-    ctx.font = 'bold 15px Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(cur.speaker.toUpperCase(), x + 20, y + 26);
-    ctx.fillStyle = '#f2e8d0';
-    ctx.font = '19px Georgia, serif';
-    wrapText(ctx, cur.line, x + 20, y + 54, w - 40, 24);
-    if (this.index < this.lines.length - 1) {
-      ctx.fillStyle = '#d8a24a';
-      ctx.font = '13px Georgia, serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('▼ more', x + w - 16, y + h - 12);
-    } else {
-      ctx.fillStyle = 'rgba(216,162,74,0.7)';
-      ctx.font = '13px Georgia, serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('click to continue', x + w - 16, y + h - 12);
-    }
-    ctx.restore();
-  }
-};
+export const HOOK = [
+  { who: 'Wren', text: "The light's dark, the Meridian rounds the point at nine \u2014 and Aldous never misses a lighting. Not once in forty years." },
+  { who: 'Wren', text: "So I climb his tower, I keep his light, and I find out where a keeper goes when he vanishes. Starting with this room." },
+];
 
-// Word-wrap a line into the dialogue box, up to two lines of text.
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-  const words = text.split(' ');
-  let line = '';
-  let ly = y;
-  let linesDrawn = 0;
-  for (let i = 0; i < words.length; i++) {
-    const test = line === '' ? words[i] : line + ' ' + words[i];
-    if (ctx.measureText(test).width > maxWidth && line !== '') {
-      ctx.fillText(line, x, ly);
-      linesDrawn++;
-      if (linesDrawn >= 1) {
-        // Second line: keep the rest on one line, trimmed with an ellipsis.
-        let rest = words.slice(i).join(' ');
-        while (ctx.measureText(rest + '…').width > maxWidth && rest.length > 0) {
-          rest = rest.slice(0, -1);
-        }
-        ctx.fillText(rest + (words.slice(i).join(' ').length > rest.length ? '…' : ''), x, ly + lineHeight);
-        return;
-      }
-      line = words[i];
-      ly += lineHeight;
-    } else {
-      line = test;
-    }
-  }
-  if (line !== '') ctx.fillText(line, x, ly);
+export function radioLine(S) {
+  const f = S.flags;
+  const head = { who: 'Aldous \u2014 wireless', text: '*crackle* \u2026' };
+  if (f.signaled) return [head,
+    { who: 'Aldous \u2014 wireless', text: "That's her turning, Wren. You kept my light. I'm rowing in now \u2014 put the kettle on, and mind Mabel gets her share." }];
+  if (f.lit && f.pageRead) return [head,
+    { who: 'Aldous \u2014 wireless', text: "You've read my page and the lamp's burning. Work the shutter when she's abeam \u2014 three short, one long. She'll know the rocks by it." }];
+  if (f.lit) return [head,
+    { who: 'Aldous \u2014 wireless', text: "There she burns. I can see her from the rocks. Now the page, Wren \u2014 the torn one. Three short, one long, or the Meridian won't know rock from water." }];
+  if (f.oiled) return [head,
+    { who: 'Aldous \u2014 wireless', text: "Oiled her before you cranked \u2014 good. Most lads strip the gear and call it the lamp's fault. A match next, if you've a dry one." }];
+  if (f.chestOpen) return [head,
+    { who: 'Aldous \u2014 wireless', text: "You found the chest, then. Oil first, lad. Then the flame. Never the other way round \u2014 a dry lens cracks, and a cracked lens lights nothing." }];
+  if (f.hasKey) return [head,
+    { who: 'Aldous \u2014 wireless', text: "Found her key, did you? The chest's by the chart table \u2014 my whole life in a box, and Mabel standing guard over it forty years." }];
+  if (f.fedCat) return [head,
+    { who: 'Aldous \u2014 wireless', text: "You fed Mabel first. Heh. She runs this station, not me. Mind her collar, Wren \u2014 she carries more than fleas." }];
+  return [head,
+    { who: 'Aldous \u2014 wireless', text: "\u2026that you, Wren? Then listen \u2014 don't crank her dry. And whatever you do, feed the cat before you touch my chest. *crackle*" }];
 }
+
+export function logbookLines(S) {
+  const f = S.flags;
+  const lines = [
+    { who: 'Logbook', text: "'THE LAST LIGHT \u2014 station log, Keeper A. Aldous.' Forty years of entries, every one in the same steady hand." },
+  ];
+  if (f.signaled) lines.push({ who: 'Logbook', text: "The last entry, finished now in Wren's hand: 'Light kept. Ship warned. Keeper home by dawn.'" });
+  else if (f.lit) lines.push({ who: 'Logbook', text: "The last entry breaks off mid-line: 'Lamp lit at dusk, wind rising, Meridian due at nine. If I don't come back to this page\u2014' The page after it is torn out." });
+  else lines.push({ who: 'Logbook', text: "The last entry breaks off mid-line: 'Wind rising. Meridian due at nine. If I don't come back to this page\u2014' The page after it is torn out." });
+  if (f.pageRead) lines.push({ who: 'Wren', text: "And now I know what was on the torn page. The book reads different when you hold its ending in your pocket." });
+  return lines;
+}
+
+export const ENDING = [
+  { who: 'Aldous', text: "Caught the ebb on the signal rocks with a split oar and a dead set \u2014 the boathouse wireless barely reached. You heard the rest." },
+  { who: 'Aldous', text: "Forty years I kept this light, and the one night I can't climb to it, it burns anyway. That's what a relief keeper is, Wren. That's the whole job." },
+  { who: 'Wren', text: "The Meridian passed safe at dawn. The light kept. Somebody write that in the log." },
+];

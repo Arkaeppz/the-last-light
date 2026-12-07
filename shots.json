@@ -1,1 +1,1 @@
-{"1-cover.jpg":"http://localhost:8080/?shot=cover","2-cottage.jpg":"http://localhost:8080/?shot=cottage","3-signal.jpg":"http://localhost:8080/?shot=signal","4-dawn.jpg":"http://localhost:8080/?shot=dawn"}
+[{"name":"1-cover.jpg","query":"?shot=cover&seed=1"},{"name":"2-cottage.jpg","query":"?shot=cottage&seed=1"},{"name":"3-signal.jpg","query":"?shot=signal&seed=1"},{"name":"4-dawn.jpg","query":"?shot=dawn&seed=1"}]

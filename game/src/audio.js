@@ -1,81 +1,79 @@
-// audio.js — a tiny WebAudio synth for the lamp hum and the radio crackle.
-// No audio files: every sound is synthesised. Audio starts only after a user
-// gesture (a click or a key press), never on load, so the screenshots never
-// depend on it and the page stays silent until the player touches it.
+// audio.js — a tiny WebAudio synth: no audio files, every cue is oscillators
+// and filtered noise. Sea wash under everything, a lamp hum once the light
+// burns, radio crackle before Aldous speaks, a ship's bell at the ending.
 
-const AudioSys = {
-  ctx: null,
-  humNodes: null,
-  started: false,
-  // Create the context on the first gesture. Safe to call repeatedly.
-  ensure: function () {
-    if (this.started) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.started = true;
-    } catch (e) {
-      this.ctx = null;
-    }
-  },
-  // The lamp's low hum: two detuned oscillators through a soft gain.
-  startHum: function () {
-    if (!this.ctx || this.humNodes) return;
-    try {
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.035;
-      gain.connect(this.ctx.destination);
-      const o1 = this.ctx.createOscillator();
-      o1.type = 'sine'; o1.frequency.value = 58;
-      const o2 = this.ctx.createOscillator();
-      o2.type = 'triangle'; o2.frequency.value = 116.5;
-      const g2 = this.ctx.createGain(); g2.gain.value = 0.4;
-      o1.connect(gain); o2.connect(g2); g2.connect(gain);
-      o1.start(); o2.start();
-      this.humNodes = { o1: o1, o2: o2, gain: gain };
-    } catch (e) { /* silent without audio */ }
-  },
-  stopHum: function () {
-    if (!this.humNodes) return;
-    try {
-      this.humNodes.o1.stop(); this.humNodes.o2.stop();
-      this.humNodes.gain.disconnect();
-    } catch (e) { /* already stopped */ }
-    this.humNodes = null;
-  },
-  // A short burst of radio crackle: filtered noise, like a valve set warming.
-  crackle: function () {
-    if (!this.ctx) return;
-    try {
-      const dur = 0.25;
-      const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      let seed = 12345;
-      for (let i = 0; i < data.length; i++) {
-        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-        data[i] = (seed / 0x7fffffff - 0.5) * 0.5 * (1 - i / data.length);
-      }
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass'; filter.frequency.value = 1800;
-      const gain = this.ctx.createGain(); gain.gain.value = 0.12;
-      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
-      src.start();
-    } catch (e) { /* silent without audio */ }
-  },
-  // A soft click for hotspot use.
-  blip: function () {
-    if (!this.ctx) return;
-    try {
-      const o = this.ctx.createOscillator();
-      o.type = 'sine'; o.frequency.value = 660;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.06, this.ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
-      o.connect(g); g.connect(this.ctx.destination);
-      o.start(); o.stop(this.ctx.currentTime + 0.13);
-    } catch (e) { /* silent without audio */ }
+let ac = null;
+let humOsc = null;
+
+function ctx() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ac = new AC();
   }
-};
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+
+function noiseBuffer(a) {
+  const buf = a.createBuffer(1, a.sampleRate * 1.2, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+export function cueSea() {
+  const a = ctx(); if (!a) return;
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a); src.loop = true;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+  const g = a.createGain(); g.gain.value = 0.015;
+  const lfo = a.createOscillator(); lfo.frequency.value = 0.09;
+  const lg = a.createGain(); lg.gain.value = 0.008;
+  lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(a.destination);
+  src.start(); lfo.start();
+}
+
+export function cueCrackle() {
+  const a = ctx(); if (!a) return;
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a);
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.7;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.06, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.35);
+  src.connect(f); f.connect(g); g.connect(a.destination);
+  src.start(); src.stop(a.currentTime + 0.4);
+}
+
+export function cueLampHum(on) {
+  const a = ctx(); if (!a) return;
+  if (on && !humOsc) {
+    humOsc = a.createOscillator(); humOsc.type = 'sawtooth'; humOsc.frequency.value = 118;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
+    const g = a.createGain(); g.gain.value = 0.012;
+    humOsc.connect(f); f.connect(g); g.connect(a.destination);
+    humOsc.start();
+  } else if (!on && humOsc) {
+    humOsc.stop(); humOsc = null;
+  }
+}
+
+function tone(freq, at, dur, gain, type = 'sine') {
+  const a = ctx(); if (!a) return;
+  const o = a.createOscillator(); o.type = type; o.frequency.value = freq;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, a.currentTime + at);
+  g.gain.exponentialRampToValueAtTime(gain, a.currentTime + at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + at + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(a.currentTime + at); o.stop(a.currentTime + at + dur + 0.05);
+}
+
+export function cueStep() { tone(140 + Math.random() * 30, 0, 0.07, 0.02, 'triangle'); }
+export function cuePickup() { tone(660, 0, 0.09, 0.05); tone(990, 0.07, 0.12, 0.05); }
+export function cueUnlock() { tone(320, 0, 0.08, 0.06, 'square'); tone(520, 0.09, 0.14, 0.05, 'square'); }
+export function cueSignal() { tone(740, 0, 0.16, 0.05); tone(740, 0.3, 0.16, 0.05); tone(740, 0.6, 0.16, 0.05); tone(740, 1.05, 0.42, 0.06); }
+export function cueBell() { tone(1244, 0, 0.7, 0.05); tone(1866, 0, 0.5, 0.02); tone(1244, 0.8, 0.7, 0.05); }
+export function cueCat() { tone(880, 0, 0.1, 0.03, 'sawtooth'); tone(1174, 0.1, 0.16, 0.03, 'sawtooth'); }

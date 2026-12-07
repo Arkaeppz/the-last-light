@@ -1,70 +1,87 @@
-// inventory.js — the inventory strip at the bottom of the frame.
-// Items are painted icons with names, never text-only. The strip holds the
-// objects the player carries; clicking an item selects it, and clicking a
-// hotspot while an item is selected tries to use it there.
+// inventory.js — the item definitions and the bottom strip. Items are drawn,
+// not emoji: a brass key, an oil can, a matchbox, a torn page, a fish tin.
 
-const ITEMS = {
-  sardines: { id: 'sardines', name: 'Sardine tin', icon: 'sardines' },
-  key: { id: 'key', name: 'Brass key', icon: 'key' },
-  oilcan: { id: 'oilcan', name: 'Oil can', icon: 'oilcan' },
-  matches: { id: 'matches', name: 'Matches', icon: 'matches' },
-  page: { id: 'page', name: 'Torn page', icon: 'page' },
-  rope: { id: 'rope', name: 'Rope coil', icon: 'rope' }
+export const ITEMS = {
+  fish:    { name: 'Fish tin',    hint: 'Mabel\u2019s supper, still sealed' },
+  key:     { name: 'Brass key',   hint: 'It hung on Mabel\u2019s collar' },
+  oil:     { name: 'Oil can',     hint: 'Lamp oil, from the sea chest' },
+  matches: { name: 'Matches',     hint: 'One dry box, by the stove' },
+  page:    { name: 'Torn page',   hint: 'The logbook\u2019s last page, ripped out' },
 };
 
-const Inventory = {
-  items: [],
-  selected: null,
-  add: function (id) {
-    if (!this.has(id) && ITEMS[id]) this.items.push(id);
-  },
-  remove: function (id) {
-    this.items = this.items.filter(function (i) { return i !== id; });
-    if (this.selected === id) this.selected = null;
-  },
-  has: function (id) { return this.items.indexOf(id) !== -1; },
-  clear: function () { this.items = []; this.selected = null; },
-  // Draw the strip: a dark plank bar, each item an icon in a brass slot.
-  draw: function (ctx, frame) {
-    const y = 664, h = 56, x = 90, w = 1100;
-    ctx.save();
-    ctx.fillStyle = 'rgba(20,14,10,0.92)';
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
-    ctx.strokeStyle = 'rgba(216,162,74,0.55)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.stroke();
-    ctx.fillStyle = '#c9a86a';
-    ctx.font = 'bold 12px Georgia, serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('POCKET', x + 14, y + 22);
-    ctx.fillStyle = 'rgba(201,168,106,0.6)';
-    ctx.font = '11px Georgia, serif';
-    ctx.fillText('click an object, then click where to use it', x + 14, y + 40);
-    let ix = x + 250;
-    for (let i = 0; i < this.items.length; i++) {
-      const item = ITEMS[this.items[i]];
-      const sel = this.selected === item.id;
-      ctx.fillStyle = sel ? 'rgba(216,162,74,0.35)' : 'rgba(255,255,255,0.07)';
-      ctx.beginPath(); ctx.roundRect(ix - 8, y + 8, 112, 40, 6); ctx.fill();
-      ctx.strokeStyle = sel ? '#ffe9a8' : 'rgba(216,162,74,0.5)';
-      ctx.lineWidth = sel ? 2.5 : 1.5;
-      ctx.beginPath(); ctx.roundRect(ix - 8, y + 8, 112, 40, 6); ctx.stroke();
-      paintIcon(ctx, item.icon, ix + 14, y + 28, 1);
-      ctx.fillStyle = '#f2e8d0';
-      ctx.font = '13px Georgia, serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(item.name, ix + 36, y + 32);
-      ix += 124;
-    }
-    ctx.restore();
-  },
-  // Which slot, if any, sits under this point (for click selection).
-  slotAt: function (px, py) {
-    if (py < 672 || py > 712) return null;
-    let ix = 90 + 250;
-    for (let i = 0; i < this.items.length; i++) {
-      if (px >= ix - 8 && px <= ix + 104) return this.items[i];
-      ix += 124;
-    }
-    return null;
+export function drawItemIcon(ctx, id, cx, cy, s) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.lineWidth = 2.4;
+  if (id === 'key') {
+    ctx.strokeStyle = '#d9b45c';
+    ctx.beginPath(); ctx.arc(-6, -4, 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1, 1); ctx.lineTo(11, 13); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7, 9); ctx.lineTo(12, 6); ctx.moveTo(10, 12); ctx.lineTo(14, 10); ctx.stroke();
+  } else if (id === 'oil') {
+    ctx.fillStyle = '#7d4b26';
+    ctx.fillRect(-9, -4, 18, 15);
+    ctx.fillStyle = '#96622f';
+    ctx.fillRect(-9, -4, 18, 4);
+    ctx.strokeStyle = '#5e3a1e';
+    ctx.beginPath(); ctx.moveTo(9, -2); ctx.lineTo(15, -11); ctx.stroke();
+    ctx.fillStyle = '#d9b45c';
+    ctx.fillRect(-3, -10, 6, 6);
+  } else if (id === 'matches') {
+    ctx.fillStyle = '#a83a2e';
+    ctx.fillRect(-12, -6, 24, 13);
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillRect(-12, -6, 24, 5);
+    ctx.fillStyle = '#5e4632';
+    ctx.fillRect(8, -12, 3, 8);
+    ctx.fillStyle = '#d94f3d';
+    ctx.beginPath(); ctx.arc(9.5, -13, 2.6, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'page') {
+    ctx.fillStyle = '#e6dbc2';
+    ctx.beginPath();
+    ctx.moveTo(-10, -13); ctx.lineTo(8, -13); ctx.lineTo(11, -6); ctx.lineTo(6, 0); ctx.lineTo(11, 6); ctx.lineTo(8, 13); ctx.lineTo(-10, 13);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a7a5c'; ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-7, -7 + i * 5); ctx.lineTo(6, -7 + i * 5); ctx.stroke(); }
+    ctx.strokeStyle = '#a83a2e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-7, 8); ctx.lineTo(5, 8); ctx.stroke();
+  } else if (id === 'fish') {
+    ctx.fillStyle = '#5d7d8c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7fa0b0';
+    ctx.beginPath(); ctx.ellipse(0, -2, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#33505e';
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(17, -6); ctx.lineTo(17, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#10151d';
+    ctx.beginPath(); ctx.arc(-8, -2, 1.8, 0, Math.PI * 2); ctx.fill();
   }
-};
+  ctx.restore();
+}
+
+// The strip: a dark wood bar, one slot per carried item, name under the icon.
+export function drawStrip(ctx, inv, W, stripY, hoverItem) {
+  ctx.fillStyle = '#171310';
+  ctx.fillRect(0, stripY, W, 720 - stripY);
+  ctx.fillStyle = '#241b13';
+  ctx.fillRect(0, stripY, W, 5);
+  ctx.font = '13px Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7d6c52';
+  ctx.fillText('INVENTORY', 18, stripY + 38);
+  inv.forEach((id, i) => {
+    const x = 118 + i * 86;
+    const y = stripY + 6;
+    ctx.fillStyle = hoverItem === id ? '#33291c' : '#201913';
+    ctx.fillRect(x, y, 74, 52);
+    ctx.strokeStyle = hoverItem === id ? '#d9b45c' : '#3d2f1f';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, 74, 52);
+    drawItemIcon(ctx, id, x + 37, stripY + 30, 1.05);
+    ctx.font = '11px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#c9b891';
+    ctx.fillText(ITEMS[id].name, x + 37, stripY + 60 + 12 - 14);
+    ctx.textAlign = 'left';
+  });
+}

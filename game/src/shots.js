@@ -1,83 +1,43 @@
-// shots.js — the four deterministic screenshot states.
-// The game reads ?shot= from the URL, sets a full fixed state, paints it,
-// and sets window.__shotReady once the scene has fully painted (after the
-// first painted frames settle). No animation randomness: every shot renders
-// the same pixels every run, because the paint path is seeded and the frame
-// counter is fixed for shots.
+// shots.js — the deterministic ?shot= states the screenshots are taken from.
+// Each one is a real state of the game's own systems (same flags, same
+// inventory, same dialogue), staged at a story beat the contact sheet needs:
+// the checklist cover, the cottage with the chest open, the signal, the dawn.
 
-const SHOT_STATES = {
-  // 1-cover.jpg — lamp room, dusk. Wren centre-frame; logbook, oil can and
-  // lens crank glowing; cursor over the logbook with its Read label; the hook
-  // line in the dialogue box; brass key and oil can in the inventory.
-  cover: {
-    scene: 'lamp', light: 'dusk', wrenX: 640, wrenFacing: 1,
-    flags: { hasKey: true, hasOilCan: true },
-    inventory: ['key', 'oilcan'],
-    hover: 'logbook',
-    dialogue: ['WREN', 'The light’s dark, the Meridian rounds the point at nine — and Aldous never misses a lighting. Not once in forty years.'],
-    frame: 24
-  },
-  // 2-cottage.jpg — cottage, night coming on. Stove glow, Mabel on the chart
-  // table, Wren at the opened sea chest; Aldous on the wireless; key, oil
-  // can, matches and torn page in the inventory.
-  cottage: {
-    scene: 'cottage', light: 'night', wrenX: 1000, wrenFacing: -1,
-    flags: { fedCat: true, hasKey: true, chestOpen: true, hasOilCan: true, hasMatches: true, hasPage: true, hasSardines: true },
-    inventory: ['key', 'oilcan', 'matches', 'page'],
-    hover: 'cat',
-    dialogue: ['ALDOUS (wireless)', '…that you, Wren? Then listen — don’t crank her dry.'],
-    frame: 24
-  },
-  // 3-signal.jpg — lamp room, night, the lamp LIT. The beam sweeps the strait,
-  // Wren works the shutter, the Meridian turns away; the radio line proves the
-  // NPC remembers the page was read right.
-  signal: {
-    scene: 'lamp', light: 'night', wrenX: 880, wrenFacing: 1,
-    flags: { fedCat: true, hasKey: true, chestOpen: true, oiled: true, lit: true, signalled: true, hasPage: true, hasMatches: true, hasOilCan: true },
-    inventory: ['key', 'oilcan', 'matches', 'page'],
-    hover: 'crank',
-    dialogue: ['ALDOUS (wireless)', 'Three short, one long — that’s her, lad. You read my page right.'],
-    frame: 40
-  },
-  // 4-dawn.jpg — cliff path, dawn. Aldous standing in the rowboat waving,
-  // dripping wet, the lamp still burning pale; Wren on the path with the
-  // rope; the end card nailed to the boathouse wall.
-  dawn: {
-    scene: 'cliff', light: 'dawn', wrenX: 640, wrenFacing: 1,
-    flags: { fedCat: true, hasKey: true, chestOpen: true, oiled: true, lit: true, signalled: true, hasPage: true, hasMatches: true, hasOilCan: true, ropeTaken: true, metAldous: true },
-    inventory: ['key', 'oilcan', 'matches', 'page', 'rope'],
-    hover: 'boat',
-    dialogue: ['ALDOUS', 'Wren! Haul the rope when I call — and mind the lamp. She’s still burning, and so am I, lad.'],
-    frame: 24
-  }
-};
-
-// Apply a shot state to the live game state. Returns the shot name, or null.
-function applyShot(name, S) {
-  const shot = SHOT_STATES[name];
-  if (!shot) return null;
+export function applyShot(S, name) {
   S.shot = name;
-  S.scene = shot.scene;
-  S.light = shot.light;
-  S.wrenX = shot.wrenX;
-  S.wrenFacing = shot.wrenFacing;
-  S.frame = shot.frame;
-  S.flags = Object.assign({}, DEFAULT_FLAGS, shot.flags);
-  Inventory.clear();
-  for (let i = 0; i < shot.inventory.length; i++) Inventory.add(shot.inventory[i]);
-  Dialogue.show(shot.dialogue[0], [shot.dialogue[1]]);
-  // Hover the named hotspot so its ring and verb label show in the frame.
-  // The cursor sits just above the hotspot's centre, so its arrow never
-  // covers the thing it points at (on the cover it hid the logbook title).
-  const spots = hotspotsFor(shot.scene, S);
-  for (let i = 0; i < spots.length; i++) {
-    if (spots[i].id === shot.hover) {
-      S.hoverSpot = spots[i];
-      S.mouseX = spots[i].x;
-      S.mouseY = spots[i].y - 26;
-      break;
-    }
+  if (name === 'cover') {
+    S.scene = 'lamp'; S.phase = 'dusk';
+    S.flags.hasKey = true;
+    S.inv = ['key', 'oil'];
+    S.wren.x = 292; S.wren.y = 480; S.wren.tx = 292; S.wren.ty = 480;
+    S.spotlight = ['logbook', 'lens', 'crank'];
+    S.cursorPos = { x: 1006, y: 427 };
+    S.say([{ who: 'Wren', text: "The light's dark, the Meridian rounds the point at nine \u2014 and Aldous never misses a lighting. Not once in forty years." }]);
+  } else if (name === 'cottage') {
+    S.scene = 'cottage'; S.phase = 'night';
+    S.flags.fedCat = true; S.flags.hasKey = true; S.flags.chestOpen = true; S.flags.tookMatches = true;
+    S.inv = ['key', 'oil', 'matches', 'page'];
+    S.wren.x = 345; S.wren.y = 488; S.wren.tx = 345; S.wren.ty = 488;
+    S.spotlight = ['chest', 'cat', 'chart'];
+    S.cursorPos = { x: 931, y: 512 };
+    S.say([{ who: 'Aldous \u2014 wireless', text: "\u2026that you, Wren? Then listen \u2014 don't crank her dry. *crackle*" }]);
+  } else if (name === 'signal') {
+    S.scene = 'lamp'; S.phase = 'night';
+    S.flags.oiled = true; S.flags.lit = true; S.flags.pageRead = true; S.flags.hasKey = true; S.flags.chestOpen = true;
+    S.inv = ['key', 'matches', 'page'];
+    S.wren.x = 498; S.wren.y = 472; S.wren.tx = 498; S.wren.ty = 472;
+    S.spotlight = ['shutter', 'lens'];
+    S.cursorPos = { x: 461, y: 434 };
+    S.say([{ who: 'Aldous \u2014 wireless', text: "Three short, one long \u2014 that's her, lad. You read my page right." }]);
+  } else if (name === 'dawn') {
+    S.scene = 'cliff'; S.phase = 'dawn';
+    S.flags.lit = true; S.flags.signaled = true; S.flags.metAldous = true;
+    S.finished = true;
+    S.inv = ['key', 'page'];
+    S.wren.x = 812; S.wren.y = 632; S.wren.tx = 812; S.wren.ty = 632;
+    S.spotlight = ['aldous', 'boathouse'];
+    S.cursorPos = { x: 940, y: 580 };
+    // No dialogue box on the ending frame: the end card on the boathouse door
+    // is the text here, and Aldous and Wren stand clear of it.
   }
-  S.shotReady = false;
-  return name;
 }

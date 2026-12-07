@@ -1,40 +1,32 @@
-// serve.ts — a tiny static file server for THE LAST LIGHT.
-// Serves the game/ directory on http://localhost:8080 so the game can be
-// played and screenshotted in a desktop browser. Node 22, standard library
-// only: node:http and node:fs, nothing else.
+// serve.ts — a tiny static server for playing the game locally.
+//   node serve.ts   →   http://localhost:8080
+// It serves game/ at the root and nothing else; the game needs no network.
 
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const root = join(here, 'game');
-const port = 8080;
-
-const types = {
+const root = join(fileURLToPath(new URL('.', import.meta.url)), 'game');
+const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png'
+  '.png': 'image/png',
 };
 
-const server = createServer((req, res) => {
+createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  let path = url.pathname === '/' ? '/index.html' : url.pathname;
-  const file = join(root, decodeURIComponent(path));
+  let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  if (path === '/' || path === '\\') path = '/index.html';
+  const file = join(root, path);
   if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('not found\n');
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('not found');
     return;
   }
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
   res.end(readFileSync(file));
-});
-
-server.listen(port, () => {
-  console.log('THE LAST LIGHT is served at http://localhost:' + port);
-});
+}).listen(8080, () => console.log('The Last Light at http://localhost:8080'));
