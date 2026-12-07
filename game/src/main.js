@@ -217,8 +217,12 @@ function loop() {
 
 function paint() {
   const W = 1280, H = 720;
-  // The scene, repainted for its light-state.
-  if (S.scene === 'lamp') paintLampRoom(ctx, S, S.frame);
+  // The scene itself: rendered in 3D when WebGL is available (v2's
+  // rendered rooms), otherwise the painted renderer underneath.
+  const use3D = typeof Render3D !== 'undefined' && Render3D.available();
+  if (use3D) {
+    Render3D.paint(ctx, S, S.frame);
+  } else if (S.scene === 'lamp') paintLampRoom(ctx, S, S.frame);
   else if (S.scene === 'cottage') paintCottage(ctx, S, S.frame);
   else paintCliff(ctx, S, S.frame);
   // Hotspot glow rings: every hotspot reads as usable; the hovered one burns bright.
@@ -238,11 +242,14 @@ function paint() {
     ctx.fillText('THE LAST LIGHT', 0, 18);
     ctx.restore();
   }
-  // Wren, standing in the room (not drawn in the dawn shot's boat tableau,
-  // where she stands on the rocks instead — same figure, same place).
-  paintWren(ctx, S.wrenX, S.scene === 'cliff' ? 620 : 600, 1,
-    { facing: S.wrenFacing, walking: S.wrenTarget !== null ? S.walkingPhase : 0,
-      rope: S.shot === 'dawn' });
+  // Wren, standing in the room — in the rendered path she is part of
+  // the 3D scene; the painted path draws her here (not in the dawn
+  // shot's boat tableau, where she stands on the rocks instead).
+  if (!use3D) {
+    paintWren(ctx, S.wrenX, S.scene === 'cliff' ? 620 : 600, 1,
+      { facing: S.wrenFacing, walking: S.wrenTarget !== null ? S.walkingPhase : 0,
+        rope: S.shot === 'dawn' });
+  }
   // The logbook overlay, when it is open: its entries rewrite as events resolve.
   if (S.logbookOpen) drawLogbook();
   // Dialogue, then the inventory strip.

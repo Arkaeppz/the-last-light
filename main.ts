@@ -2,7 +2,9 @@
 // (best-point-and-click-game-20261206-2000). The game is THE LAST LIGHT, a
 // lighthouse keeper mystery in this directory's game/ folder: plain static
 // files a desktop browser loads offline (game/index.html and its own scripts,
-// no network requests, no images — every scene is painted on canvas).
+// no network requests, no image files — every scene is a real-time 3D render
+// (Three.js/WebGL, vendored) with the game's own hotspot, dialogue and
+// inventory layers drawn over it).
 //
 // This program hands the game in: it copies game/ and screenshots/ from beside
 // this file to /output and writes /output/dossier.json, the summary the judge
